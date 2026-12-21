@@ -52,11 +52,41 @@ pipeline {
                     bitbake hello-telematics
                     bitbake "$IMAGE_NAME"
 
-                    mkdir -p "$WORKSPACE/output"
+                    DEPLOY_DIR="$YOCTO_DIR/$BUILD_DIR/tmp/deploy/images/$MACHINE_NAME"
 
-                    cp "$YOCTO_DIR/$BUILD_DIR/tmp/deploy/images/$MACHINE/${IMAGE_NAME}-${MACHINE}"*.wic.zst \
-                       "$WORKSPACE/output/"
-                    echo "Yocto image build completed."
+                    echo "Checking deployment directory: $DEPLOY_DIR"
+                    
+                    if [ ! -d "$DEPLOY_DIR" ]; then
+                        echo "ERROR: Image deployment directory not found."
+                        exit 1
+                    fi
+                    
+                    echo "Available generated images:"
+                    ls -lh "$DEPLOY_DIR"
+                    
+                    # Copy generated WIC image
+                    shopt -s nullglob
+                    IMAGE_FILES=( "$DEPLOY_DIR/${IMAGE_NAME}-${MACHINE_NAME}"*.wic.zst )
+                    
+                    if [ ${#IMAGE_FILES[@]} -eq 0 ]; then
+                        echo "ERROR: No .wic.zst image found."
+                        echo "Checking available image formats:"
+                        find "$DEPLOY_DIR" -maxdepth 1 -type f -name "${IMAGE_NAME}-${MACHINE_NAME}*" -printf '%f\n'
+                        exit 1
+                    fi
+                    
+                    mkdir -p "$WORKSPACE/output"
+                    
+                    cp "${IMAGE_FILES[@]}" "$WORKSPACE/output/"
+                    
+                    echo "Generated image copied successfully."
+                    ls -lh "$WORKSPACE/output/"
+                    
+                    #mkdir -p "$WORKSPACE/output"
+
+                    #cp "$YOCTO_DIR/$BUILD_DIR/tmp/deploy/images/$MACHINE/${IMAGE_NAME}-${MACHINE}"*.wic.zst \
+                    #   "$WORKSPACE/output/"
+                    #echo "Yocto image build completed."
                 '''
 
                 stash name: 'yocto-firmware',
