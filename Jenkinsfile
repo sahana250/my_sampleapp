@@ -117,7 +117,7 @@ stage('Build Yocto Image') {
         stash name: 'yocto-firmware',
               includes: 'output/*.wic.zst'
     }
-}
+
         stage('Validate Device') {
             agent {
                 label 'imx93-device'
