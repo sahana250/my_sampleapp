@@ -74,9 +74,9 @@ pipeline {
                     
                     # Copy generated WIC image
                     shopt -s nullglob
+                    echo "IMAGE_FILES directory : $DEPLOY_DIR/${IMAGE_NAME}-${MACHINE}"
                     IMAGE_FILES=( "$DEPLOY_DIR/${IMAGE_NAME}-${MACHINE}"*.wic.zst )
-                    echo "IMAGE_FILES directory : $DEPLOY_DIR${IMAGE_NAME}-${MACHINE}"
-                    
+                                        
                     if [ ${#IMAGE_FILES[@]} -gt 0 ]; then
                         cp "${IMAGE_FILES[@]}" "$WORKSPACE/output/"
                         echo "WIC image copied successfully."
