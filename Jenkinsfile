@@ -19,91 +19,105 @@ pipeline {
                 label 'yocto-builder'
             }
 
-            steps {
-                sh '''#!/bin/bash
-                    set -e
-                    echo "=================================="
-                    echo "Starting Yocto Build"
-                    echo "=================================="
 
-                    cp -r src/* "$YOCTO_DIR/$RECIPE_FILES_DIR/"
+stage('Build Yocto Image') {
+    agent {
+        label 'yocto-builder'
+    }
 
-                    export EULA=1
-                    export FSL_EULA_FILE="$YOCTO_DIR/sources/meta-imx/LICENSE.txt"
-                    export DISTRO=fsl-imx-xwayland
-                    export MACHINE=$MACHINE
+    steps {
+        sh '''#!/bin/bash
+            set -e
 
-                    cd "$YOCTO_DIR"
-                    # Check whether the build directory exists
-                    if [ -d "$BUILD_DIR" ]; then
-                        echo "Existing build directory found. Reusing it."
-                    else
-                        echo "Build directory not found. Creating it."
-                    fi
+            echo "=================================="
+            echo "Starting Yocto Build"
+            echo "=================================="
 
-                    # Configure the existing directory or create a new one
-                    source ./setup-environment "$BUILD_DIR"
-                    
-                    echo "=================================="
-                    echo "Yocto Environment Configured"
-                    echo "Build directory: $PWD"
-                    echo "=================================="
+            # Preserve machine name before Yocto setup
+            MACHINE_NAME="$MACHINE"
 
-                    bitbake hello-telematics
-                    bitbake "$IMAGE_NAME"
+            echo "Machine: $MACHINE_NAME"
+            echo "Build directory: $BUILD_DIR"
 
-                    DEPLOY_DIR="$YOCTO_DIR/$BUILD_DIR/tmp/deploy/images/$MACHINE"
+            # Copy application source files
+            cp -r src/* "$YOCTO_DIR/$RECIPE_FILES_DIR/"
 
-                    echo "Checking deployment directory: $DEPLOY_DIR"
-                    
-                    if [ ! -d "$DEPLOY_DIR" ]; then
-                        echo "ERROR: Image deployment directory not found."
-                        exit 1
-                    fi
-                    
-                    echo "Available generated images:"
-                    ls -lh "$DEPLOY_DIR"
+            cd "$YOCTO_DIR"
 
-                    echo "Searching for generated image..."
+            export EULA=1
+            export FSL_EULA_FILE="$YOCTO_DIR/sources/meta-imx/LICENSE.txt"
+            export DISTRO=fsl-imx-xwayland
+            export MACHINE="$MACHINE_NAME"
 
-                    # Search for available image formats
-                    find "$DEPLOY_DIR" -maxdepth 1 -type f \
-                        -name "${IMAGE_NAME}-${MACHINE}*" -print
-                    
-                    mkdir -p "$WORKSPACE/output"
-                    
-                    # Copy generated WIC image
-                    shopt -s nullglob
-                    echo "IMAGE_FILES directory : $DEPLOY_DIR/${IMAGE_NAME}-${MACHINE}"
-                    IMAGE_FILES=( "$DEPLOY_DIR/${IMAGE_NAME}-${MACHINE}"*.wic.zst )
-                                        
-                    if [ ${#IMAGE_FILES[@]} -gt 0 ]; then
-                        cp "${IMAGE_FILES[@]}" "$WORKSPACE/output/"
-                        echo "WIC image copied successfully."
-                    else
-                        echo "No compressed WIC image found."
-                        echo "Check the available image formats listed above."
-                        exit 1
-                    fi
-                    
-                    ls -lh "$WORKSPACE/output/"                    
-                    cp "${IMAGE_FILES[@]}" "$WORKSPACE/output/"
-                    
-                    echo "Generated image copied successfully."
-                    ls -lh "$WORKSPACE/output/"
-                    
-                    #mkdir -p "$WORKSPACE/output"
+            # Check existing build directory
+            if [ -d "$BUILD_DIR" ]; then
+                echo "Existing build directory found. Reusing it."
+            else
+                echo "Build directory not found. Creating it."
+            fi
 
-                    #cp "$YOCTO_DIR/$BUILD_DIR/tmp/deploy/images/$MACHINE/${IMAGE_NAME}-${MACHINE}"*.wic.zst \
-                    #   "$WORKSPACE/output/"
-                    #echo "Yocto image build completed."
-                '''
+            # Configure Yocto environment
+            source ./setup-environment "$BUILD_DIR"
 
-                stash name: 'yocto-firmware',
-                      includes: 'output/*.wic.zst'
-            }
-        }
+            echo "=================================="
+            echo "Yocto Environment Configured"
+            echo "Build directory: $PWD"
+            echo "Machine: $MACHINE_NAME"
+            echo "=================================="
 
+            # Build application and image
+            bitbake hello-telematics
+            bitbake "$IMAGE_NAME"
+
+            # Use preserved machine name
+            DEPLOY_DIR="$YOCTO_DIR/$BUILD_DIR/tmp/deploy/images/$MACHINE_NAME"
+
+            echo "=================================="
+            echo "Checking deployment directory:"
+            echo "$DEPLOY_DIR"
+            echo "=================================="
+
+            if [ ! -d "$DEPLOY_DIR" ]; then
+                echo "ERROR: Image deployment directory not found."
+                exit 1
+            fi
+
+            echo "Available generated files:"
+            ls -lh "$DEPLOY_DIR"
+
+            # Search for generated image files
+            echo "Searching for image files..."
+
+            find "$DEPLOY_DIR" -maxdepth 1 -type f \
+                -name "${IMAGE_NAME}-${MACHINE_NAME}*" -print
+
+            # Find compressed WIC image
+            shopt -s nullglob
+            IMAGE_FILES=( "$DEPLOY_DIR/${IMAGE_NAME}-${MACHINE_NAME}"*.wic.zst )
+
+            if [ ${#IMAGE_FILES[@]} -eq 0 ]; then
+                echo "ERROR: No compressed WIC image found."
+                echo "Available image files:"
+                find "$DEPLOY_DIR" -maxdepth 1 -type f -printf '%f\n'
+                exit 1
+            fi
+
+            # Copy image to Jenkins workspace
+            mkdir -p "$WORKSPACE/output"
+
+            cp "${IMAGE_FILES[@]}" "$WORKSPACE/output/"
+
+            echo "=================================="
+            echo "Generated image copied successfully."
+            echo "=================================="
+
+            ls -lh "$WORKSPACE/output/"
+        '''
+
+        stash name: 'yocto-firmware',
+              includes: 'output/*.wic.zst'
+    }
+}
         stage('Validate Device') {
             agent {
                 label 'imx93-device'
