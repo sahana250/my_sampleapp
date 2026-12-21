@@ -52,7 +52,7 @@ pipeline {
                     bitbake hello-telematics
                     bitbake "$IMAGE_NAME"
 
-                    DEPLOY_DIR="$YOCTO_DIR/$BUILD_DIR/tmp/deploy/images/$MACHINE_NAME"
+                    DEPLOY_DIR="$YOCTO_DIR/$BUILD_DIR/tmp/deploy/images/$MACHINE"
 
                     echo "Checking deployment directory: $DEPLOY_DIR"
                     
@@ -68,14 +68,14 @@ pipeline {
 
                     # Search for available image formats
                     find "$DEPLOY_DIR" -maxdepth 1 -type f \
-                        -name "${IMAGE_NAME}-${MACHINE_NAME}*" -print
+                        -name "${IMAGE_NAME}-${MACHINE}*" -print
                     
                     mkdir -p "$WORKSPACE/output"
                     
                     # Copy generated WIC image
                     shopt -s nullglob
-                    IMAGE_FILES=( "$DEPLOY_DIR/${IMAGE_NAME}-${MACHINE_NAME}"*.wic.zst )
-                    echo "IMAGE_FILES directory : $DEPLOY_DIR${IMAGE_NAME}-${MACHINE_NAME}"
+                    IMAGE_FILES=( "$DEPLOY_DIR/${IMAGE_NAME}-${MACHINE}"*.wic.zst )
+                    echo "IMAGE_FILES directory : $DEPLOY_DIR${IMAGE_NAME}-${MACHINE}"
                     
                     if [ ${#IMAGE_FILES[@]} -gt 0 ]; then
                         cp "${IMAGE_FILES[@]}" "$WORKSPACE/output/"
