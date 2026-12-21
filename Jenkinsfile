@@ -13,17 +13,10 @@ pipeline {
     }
 
     stages {
-
         stage('Build Yocto Image') {
             agent {
                 label 'yocto-builder'
             }
-
-
-stage('Build Yocto Image') {
-    agent {
-        label 'yocto-builder'
-    }
 
     steps {
         sh '''#!/bin/bash
@@ -116,8 +109,8 @@ stage('Build Yocto Image') {
 
         stash name: 'yocto-firmware',
               includes: 'output/*.wic.zst'
-    }
-
+        }
+        }
         stage('Validate Device') {
             agent {
                 label 'imx93-device'
