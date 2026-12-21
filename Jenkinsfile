@@ -20,8 +20,7 @@ pipeline {
             }
 
             steps {
-                sh '''
-                    #!/bin/bash
+                sh '''#!/bin/bash
                     set -e
                     echo "=================================="
                     echo "Starting Yocto Build"
@@ -29,24 +28,17 @@ pipeline {
 
                     cp -r src/* "$YOCTO_DIR/$RECIPE_FILES_DIR/"
 
-                    cd "$YOCTO_DIR"
-
-                    #EULA=1 DISTRO=fsl-imx-xwayland \
-                    #MACHINE="$MACHINE" \
-                    #source imx-setup-release.sh -b "$BUILD_DIR"
-
                     export EULA=1
                     export FSL_EULA_FILE="$YOCTO_DIR/sources/meta-imx/LICENSE.txt"
                     export DISTRO=fsl-imx-xwayland
                     export MACHINE=$MACHINE
 
+                    cd "$YOCTO_DIR"
                     # Check whether the build directory exists
-                    if [ -d "$YOCTO_DIR/$BUILD_DIR" ]; then
-                        echo "Existing build directory found."
-                        echo "Reusing: $BUILD_DIR"
+                    if [ -d "$BUILD_DIR" ]; then
+                        echo "Existing build directory found. Reusing it."
                     else
-                        echo "Build directory does not exist."
-                        echo "Creating new build directory: $BUILD_DIR"
+                        echo "Build directory not found. Creating it."
                     fi
 
                     # Configure the existing directory or create a new one
