@@ -21,7 +21,11 @@ pipeline {
 
             steps {
                 sh '''
+                    #!/bin/bash
                     set -e
+                    echo "=================================="
+                    echo "Starting Yocto Build"
+                    echo "=================================="
 
                     cp -r src/* "$YOCTO_DIR/$RECIPE_FILES_DIR/"
 
@@ -36,16 +40,31 @@ pipeline {
                     export DISTRO=fsl-imx-xwayland
                     export MACHINE=$MACHINE
 
-                    #. ./imx-setup-release.sh -b "$BUILD_DIR"
-                    . ./setup-environment build_cross-1gb
+                    # Check whether the build directory exists
+                    if [ -d "$YOCTO_DIR/$BUILD_DIR" ]; then
+                        echo "Existing build directory found."
+                        echo "Reusing: $BUILD_DIR"
+                    else
+                        echo "Build directory does not exist."
+                        echo "Creating new build directory: $BUILD_DIR"
+                    fi
 
-                    bitbake -c cleansstate hello-telematics
+                    # Configure the existing directory or create a new one
+                    source ./setup-environment "$BUILD_DIR"
+                    
+                    echo "=================================="
+                    echo "Yocto Environment Configured"
+                    echo "Build directory: $PWD"
+                    echo "=================================="
+
+                    bitbake hello-telematics
                     bitbake "$IMAGE_NAME"
 
                     mkdir -p "$WORKSPACE/output"
 
                     cp "$YOCTO_DIR/$BUILD_DIR/tmp/deploy/images/$MACHINE/${IMAGE_NAME}-${MACHINE}"*.wic.zst \
                        "$WORKSPACE/output/"
+                    echo "Yocto image build completed."
                 '''
 
                 stash name: 'yocto-firmware',
@@ -64,6 +83,7 @@ pipeline {
                 input message: 'Please flash the firmware and boot the i.MX93 DUT. Continue with validation?'
 
                 sh '''
+                    #!/bin/bash
                     set -e
                     chmod +x test/validate_imx93.sh
                     ./test/validate_imx93.sh
