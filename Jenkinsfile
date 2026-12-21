@@ -32,10 +32,12 @@ pipeline {
                     #source imx-setup-release.sh -b "$BUILD_DIR"
 
                     export EULA=1
+                    export FSL_EULA_FILE="$YOCTO_DIR/sources/meta-imx/LICENSE.txt"
                     export DISTRO=fsl-imx-xwayland
                     export MACHINE=$MACHINE
 
-                    . ./imx-setup-release.sh -b "$BUILD_DIR"
+                    #. ./imx-setup-release.sh -b "$BUILD_DIR"
+                    . ./setup-environment build_cross-1gb
 
                     bitbake -c cleansstate hello-telematics
                     bitbake "$IMAGE_NAME"
