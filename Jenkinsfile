@@ -27,9 +27,15 @@ pipeline {
 
                     cd "$YOCTO_DIR"
 
-                    EULA=1 DISTRO=fsl-imx-xwayland \
-                    MACHINE="$MACHINE" \
-                    source imx-setup-release.sh -b "$BUILD_DIR"
+                    #EULA=1 DISTRO=fsl-imx-xwayland \
+                    #MACHINE="$MACHINE" \
+                    #source imx-setup-release.sh -b "$BUILD_DIR"
+
+                    export EULA=1
+                    export DISTRO=fsl-imx-xwayland
+                    export MACHINE=$MACHINE
+
+                    . ./imx-setup-release.sh -b "$BUILD_DIR"
 
                     bitbake -c cleansstate hello-telematics
                     bitbake "$IMAGE_NAME"
