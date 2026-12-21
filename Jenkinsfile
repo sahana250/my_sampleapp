@@ -63,20 +63,29 @@ pipeline {
                     
                     echo "Available generated images:"
                     ls -lh "$DEPLOY_DIR"
+
+                    echo "Searching for generated image..."
+
+                    # Search for available image formats
+                    find "$DEPLOY_DIR" -maxdepth 1 -type f \
+                        -name "${IMAGE_NAME}-${MACHINE_NAME}*" -print
+                    
+                    mkdir -p "$WORKSPACE/output"
                     
                     # Copy generated WIC image
                     shopt -s nullglob
                     IMAGE_FILES=( "$DEPLOY_DIR/${IMAGE_NAME}-${MACHINE_NAME}"*.wic.zst )
                     
-                    if [ ${#IMAGE_FILES[@]} -eq 0 ]; then
-                        echo "ERROR: No .wic.zst image found."
-                        echo "Checking available image formats:"
-                        find "$DEPLOY_DIR" -maxdepth 1 -type f -name "${IMAGE_NAME}-${MACHINE_NAME}*" -printf '%f\n'
+                    if [ ${#IMAGE_FILES[@]} -gt 0 ]; then
+                        cp "${IMAGE_FILES[@]}" "$WORKSPACE/output/"
+                        echo "WIC image copied successfully."
+                    else
+                        echo "No compressed WIC image found."
+                        echo "Check the available image formats listed above."
                         exit 1
                     fi
                     
-                    mkdir -p "$WORKSPACE/output"
-                    
+                    ls -lh "$WORKSPACE/output/"                    
                     cp "${IMAGE_FILES[@]}" "$WORKSPACE/output/"
                     
                     echo "Generated image copied successfully."
