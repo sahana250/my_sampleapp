@@ -86,7 +86,7 @@ pipeline {
 
             # Find compressed WIC image
             shopt -s nullglob
-            IMAGE_FILES=( "$DEPLOY_DIR/${IMAGE_NAME}-${MACHINE_NAME}"*.wic.zst )
+            IMAGE_FILES=( "$DEPLOY_DIR/${IMAGE_NAME}-${MACHINE_NAME}"*.tar.zst )
 
             if [ ${#IMAGE_FILES[@]} -eq 0 ]; then
                 echo "ERROR: No compressed WIC image found."
