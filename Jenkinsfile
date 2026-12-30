@@ -108,7 +108,7 @@ pipeline {
         '''
 
         stash name: 'yocto-firmware',
-              includes: 'output/*.wic.zst'
+              includes: 'output/*.tar.zst'
         }
         }
         stage('Validate Device') {
