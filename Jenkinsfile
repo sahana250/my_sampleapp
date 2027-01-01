@@ -87,8 +87,8 @@ pipeline {
                     ls -lh "$WORKSPACE/output/"
                 '''
 
-                stash name: 'yocto-firmware',
-                      includes: 'output/*.tar.zst'
+                //stash name: 'yocto-firmware',
+                     //includes: 'output/*.tar.zst'
             }
         }
 
