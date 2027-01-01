@@ -1,4 +1,3 @@
-
 pipeline {
     agent none
 
@@ -18,115 +17,101 @@ pipeline {
                 label 'yocto-builder'
             }
 
-    steps {
-        sh '''#!/bin/bash
-            set -e
+            steps {
+                sh '''#!/bin/bash
+                    set -e
 
-            echo "=================================="
-            echo "Starting Yocto Build"
-            echo "=================================="
+                    echo "=================================="
+                    echo "Starting Yocto Build"
+                    echo "=================================="
 
-            # Preserve machine name before Yocto setup
-            MACHINE_NAME="$MACHINE"
+                    MACHINE_NAME="$MACHINE"
 
-            echo "Machine: $MACHINE_NAME"
-            echo "Build directory: $BUILD_DIR"
+                    echo "Machine: $MACHINE_NAME"
+                    echo "Build directory: $BUILD_DIR"
 
-            # Copy application source files
-            cp -r src/* "$YOCTO_DIR/$RECIPE_FILES_DIR/"
+                    # Copy application source files
+                    cp -r src/* "$YOCTO_DIR/$RECIPE_FILES_DIR/"
 
-            cd "$YOCTO_DIR"
+                    cd "$YOCTO_DIR"
 
-            export EULA=1
-            export FSL_EULA_FILE="$YOCTO_DIR/sources/meta-imx/LICENSE.txt"
-            export DISTRO=fsl-imx-xwayland
-            export MACHINE="$MACHINE_NAME"
+                    export EULA=1
+                    export FSL_EULA_FILE="$YOCTO_DIR/sources/meta-imx/LICENSE.txt"
+                    export DISTRO=fsl-imx-xwayland
+                    export MACHINE="$MACHINE_NAME"
 
-            # Check existing build directory
-            if [ -d "$BUILD_DIR" ]; then
-                echo "Existing build directory found. Reusing it."
-            else
-                echo "Build directory not found. Creating it."
-            fi
+                    if [ -d "$BUILD_DIR" ]; then
+                        echo "Existing build directory found. Reusing it."
+                    else
+                        echo "Build directory not found. Creating it."
+                    fi
 
-            # Configure Yocto environment
-            source ./setup-environment "$BUILD_DIR"
+                    # Configure Yocto environment
+                    source ./setup-environment "$BUILD_DIR"
 
-            echo "=================================="
-            echo "Yocto Environment Configured"
-            echo "Build directory: $PWD"
-            echo "Machine: $MACHINE_NAME"
-            echo "=================================="
+                    echo "=================================="
+                    echo "Yocto Environment Configured"
+                    echo "Build directory: $PWD"
+                    echo "Machine: $MACHINE_NAME"
+                    echo "=================================="
 
-            # Build application and image
-            bitbake hello-telematics
-            bitbake "$IMAGE_NAME"
+                    # Build application and image
+                    bitbake hello-telematics
+                    bitbake "$IMAGE_NAME"
 
-            # Use preserved machine name
-            DEPLOY_DIR="$YOCTO_DIR/$BUILD_DIR/tmp/deploy/images/$MACHINE_NAME"
+                    DEPLOY_DIR="$YOCTO_DIR/$BUILD_DIR/tmp/deploy/images/$MACHINE_NAME"
 
-            echo "=================================="
-            echo "Checking deployment directory:"
-            echo "$DEPLOY_DIR"
-            echo "=================================="
+                    if [ ! -d "$DEPLOY_DIR" ]; then
+                        echo "ERROR: Image deployment directory not found."
+                        exit 1
+                    fi
 
-            if [ ! -d "$DEPLOY_DIR" ]; then
-                echo "ERROR: Image deployment directory not found."
-                exit 1
-            fi
+                    # Target only the single latest rootfs archive (dereferencing symlink)
+                    LATEST_IMAGE="$DEPLOY_DIR/${IMAGE_NAME}-${MACHINE_NAME}.rootfs.tar.zst"
 
-            echo "Available generated files:"
-            ls -lh "$DEPLOY_DIR"
+                    if [ ! -f "$LATEST_IMAGE" ]; then
+                        echo "ERROR: Latest rootfs image not found at $LATEST_IMAGE"
+                        ls -lh "$DEPLOY_DIR"
+                        exit 1
+                    fi
 
-            # Search for generated image files
-            echo "Searching for image files..."
+                    # Clean previous output directory so only ONE file is stashed
+                    rm -rf "$WORKSPACE/output"
+                    mkdir -p "$WORKSPACE/output"
+                    cp -L "$LATEST_IMAGE" "$WORKSPACE/output/"
 
-            find "$DEPLOY_DIR" -maxdepth 1 -type f \
-                -name "${IMAGE_NAME}-${MACHINE_NAME}*" -print
+                    echo "=================================="
+                    echo "Generated image copied successfully."
+                    echo "=================================="
 
-            # Find compressed WIC image
-            shopt -s nullglob
-            IMAGE_FILES=( "$DEPLOY_DIR/${IMAGE_NAME}-${MACHINE_NAME}"*.tar.zst )
+                    ls -lh "$WORKSPACE/output/"
+                '''
 
-            if [ ${#IMAGE_FILES[@]} -eq 0 ]; then
-                echo "ERROR: No compressed WIC image found."
-                echo "Available image files:"
-                find "$DEPLOY_DIR" -maxdepth 1 -type f -printf '%f\n'
-                exit 1
-            fi
-
-            # Copy image to Jenkins workspace
-            mkdir -p "$WORKSPACE/output"
-
-            cp "${IMAGE_FILES[@]}" "$WORKSPACE/output/"
-
-            echo "=================================="
-            echo "Generated image copied successfully."
-            echo "=================================="
-
-            ls -lh "$WORKSPACE/output/"
-        '''
-
-        stash name: 'yocto-firmware',
-              includes: 'output/*.tar.zst'
+                stash name: 'yocto-firmware',
+                      includes: 'output/*.tar.zst'
+            }
         }
-        }
+
         stage('Validate Device') {
             agent {
                 label 'imx93-device'
             }
 
             steps {
-                unstash 'yocto-firmware'
-
                 input message: 'Please flash the firmware and boot the i.MX93 DUT. Continue with validation?'
 
-                sh '''
-                    #!/bin/bash
+                sh '''#!/bin/bash
                     set -e
                     chmod +x test/validate_imx93.sh
                     ./test/validate_imx93.sh
                 '''
+            }
+
+            post {
+                always {
+                    // Automatically remove the 440 MB image from the i.MX93 target after validation
+                    sh 'rm -rf output/*.tar.zst'
+                }
             }
         }
     }
